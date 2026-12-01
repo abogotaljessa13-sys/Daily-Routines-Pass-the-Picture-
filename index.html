@@ -1,0 +1,1813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pass the Bean! - Interactive Classroom Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #FF6B6B;
+      --secondary: #4ECDC4;
+      --accent: #FFE66D;
+      --dark: #292F36;
+      --bg-sky: #E0F7FA;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: linear-gradient(135deg, #FFF9C4 0%, #E0F7FA 50%, #FCE4EC 100%);
+      color: var(--dark);
+      overflow-x: hidden;
+      min-height: 100vh;
+      margin: 0;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* Tactile 3D Classroom Buttons */
+    .btn-3d {
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.2);
+      cursor: pointer;
+    }
+    .btn-3d:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2);
+    }
+
+    /* Student Node Styling & Passing Animation */
+    .student-card {
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, background-color 0.2s ease;
+      position: relative;
+    }
+
+    .student-active {
+      transform: scale(1.25) translateY(-8px) !important;
+      z-index: 30 !important;
+      box-shadow: 0 0 0 6px #FFE66D, 0 12px 24px rgba(255, 107, 107, 0.5) !important;
+      background-color: #FFFDE7 !important;
+    }
+
+    .student-winner {
+      animation: winnerBounce 0.7s infinite alternate ease-in-out;
+      box-shadow: 0 0 0 8px #4ECDC4, 0 15px 30px rgba(0,0,0,0.25);
+    }
+
+    @keyframes winnerBounce {
+      0% { transform: scale(1) rotate(-2deg); }
+      100% { transform: scale(1.08) rotate(2deg); }
+    }
+
+    @keyframes floatBean {
+      0%, 100% { transform: translateY(0px) rotate(-5deg); }
+      50% { transform: translateY(-8px) rotate(5deg); }
+    }
+
+    .bean-badge {
+      animation: floatBean 0.6s infinite ease-in-out;
+    }
+
+    /* Flashcard Flip / Transition */
+    .card-enter {
+      animation: cardPop 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    @keyframes cardPop {
+      0% { opacity: 0; transform: scale(0.85) translateY(15px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    /* Confetti Canvas */
+    #confetti-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    /* Custom Scrollbar for Settings */
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Enable text selection inside inputs */
+    input, textarea, select {
+      user-select: text;
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+  <!-- Confetti Canvas -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Hidden YouTube Player Container (Visible small preview in settings or corner if needed) -->
+  <div id="yt-wrapper" class="fixed bottom-3 right-3 z-40 bg-white rounded-2xl shadow-xl border-4 border-amber-300 overflow-hidden transition-all duration-300 hidden">
+    <div class="bg-amber-300 px-3 py-1 flex justify-between items-center text-xs font-bold text-slate-800">
+      <span>🎵 Classroom Music</span>
+      <button onclick="toggleYtPreview()" class="px-1.5 py-0.5 bg-white rounded text-slate-700 hover:bg-slate-100">Hide</button>
+    </div>
+    <div id="yt-player-container" class="w-48 h-28 bg-black flex items-center justify-center text-white text-xs">
+      <div id="yt-player"></div>
+    </div>
+  </div>
+
+  <!-- TOP NAVIGATION HEADER -->
+  <header class="bg-white/90 backdrop-blur-md shadow-md border-b-4 border-amber-300 px-3 sm:px-6 py-2.5 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-11 h-11 sm:w-12 sm:h-12 bg-emerald-400 rounded-2xl flex items-center justify-center shadow-inner border-2 border-emerald-600 text-2xl sm:text-3xl transform -rotate-6">
+          🫘
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl md:text-3xl font-bold text-slate-800 tracking-tight leading-none">
+            Pass the <span class="text-emerald-500">Bean!</span>
+          </h1>
+          <p class="text-xs font-bold text-slate-500 hidden sm:block">Interactive Classroom English Game</p>
+        </div>
+      </div>
+
+      <!-- Main Navigation Tabs -->
+      <nav class="flex items-center gap-1.5 sm:gap-3">
+        <button id="tab-game" onclick="switchTab('game')" class="btn-3d px-3 sm:px-5 py-2 sm:py-2.5 rounded-2xl font-display font-bold text-sm sm:text-lg flex items-center gap-1.5 bg-emerald-500 text-white border-2 border-emerald-700">
+          <span>🎮</span> <span>Pass the Bean</span>
+        </button>
+
+        <button id="tab-review" onclick="switchTab('review')" class="btn-3d px-3 sm:px-5 py-2 sm:py-2.5 rounded-2xl font-display font-bold text-sm sm:text-lg flex items-center gap-1.5 bg-sky-100 text-sky-800 border-2 border-sky-300 hover:bg-sky-200">
+          <span>🗂️</span> <span>Flashcard Review</span>
+        </button>
+
+        <button id="tab-settings" onclick="switchTab('settings')" class="btn-3d px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl font-display font-bold text-sm sm:text-lg flex items-center gap-1.5 bg-amber-100 text-amber-900 border-2 border-amber-300 hover:bg-amber-200">
+          <span>⚙️</span> <span class="hidden md:inline">Settings</span>
+        </button>
+
+        <!-- Sound Mute Toggle -->
+        <button id="btn-mute" onclick="toggleMute()" title="Toggle Sound Effects" class="btn-3d p-2 sm:p-2.5 rounded-2xl bg-slate-100 text-slate-700 border-2 border-slate-300 text-lg sm:text-xl">
+          🔊
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT AREA -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 flex flex-col">
+
+    <!-- ========================================================= -->
+    <!-- SECTION 1: PASS THE BEAN (MAIN INTERACTIVE GAME)          -->
+    <!-- ========================================================= -->
+    <section id="view-game" class="flex-1 flex flex-col gap-4">
+      
+      <!-- Top Control & Status Bar -->
+      <div class="bg-white/95 rounded-3xl p-3 sm:p-4 shadow-lg border-4 border-sky-200 flex flex-wrap items-center justify-between gap-3">
+        
+        <!-- Left: Quick Mode & Count Indicators -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+          <div class="bg-indigo-100 text-indigo-800 px-3 py-1.5 rounded-xl font-extrabold text-sm sm:text-base flex items-center gap-1.5 border-2 border-indigo-200">
+            <span>👥</span>
+            <span id="badge-student-count">12 Students</span>
+          </div>
+
+          <button onclick="quickToggleMode()" class="btn-3d bg-purple-100 hover:bg-purple-200 text-purple-900 px-3 py-1.5 rounded-xl font-extrabold text-sm sm:text-base flex items-center gap-1.5 border-2 border-purple-300" title="Tap to switch Individual / Pair mode">
+            <span id="badge-mode-icon">🧑</span>
+            <span id="badge-mode-text">Individual Mode</span>
+          </button>
+
+          <button onclick="quickToggleTime()" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-900 px-3 py-1.5 rounded-xl font-extrabold text-sm sm:text-base flex items-center gap-1.5 border-2 border-amber-300" title="Tap to Show/Hide Time">
+            <span>⏰</span>
+            <span id="badge-time-text">Time: ON</span>
+          </button>
+        </div>
+
+        <!-- Center/Right: Music & Game Action Controls -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3 ml-auto">
+          <!-- Music Quick Controls -->
+          <div id="music-mini-controls" class="flex items-center gap-1.5 bg-rose-50 px-2.5 py-1.5 rounded-2xl border-2 border-rose-200">
+            <span class="text-sm font-bold text-rose-700 hidden lg:inline">🎵 Music:</span>
+            <button onclick="playMusic()" class="btn-3d bg-rose-500 text-white px-2.5 py-1 rounded-xl font-bold text-xs sm:text-sm" title="Play Music">▶ Play</button>
+            <button onclick="pauseMusic()" class="btn-3d bg-amber-400 text-slate-900 px-2.5 py-1 rounded-xl font-bold text-xs sm:text-sm" title="Pause Music">⏸ Pause</button>
+            <button onclick="stopMusic()" class="btn-3d bg-slate-600 text-white px-2.5 py-1 rounded-xl font-bold text-xs sm:text-sm" title="Stop Music">⏹ Stop</button>
+          </div>
+
+          <!-- Primary Game Action Button -->
+          <button id="btn-start-round" onclick="startPassing()" class="btn-3d bg-emerald-500 hover:bg-emerald-400 text-white font-display font-bold text-lg sm:text-2xl px-6 sm:px-8 py-2.5 sm:py-3 rounded-2xl border-2 border-emerald-700 flex items-center gap-2 shadow-lg">
+            <span>▶</span> <span>START PASSING!</span>
+          </button>
+
+          <button id="btn-stop-round" onclick="stopPassing()" class="hidden btn-3d bg-rose-500 hover:bg-rose-400 text-white font-display font-bold text-lg sm:text-2xl px-6 sm:px-8 py-2.5 sm:py-3 rounded-2xl border-2 border-rose-700 flex items-center gap-2 shadow-lg animate-pulse">
+            <span>🛑</span> <span>STOP NOW!</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Main Stage: Center Flashcard + Surrounding Student Characters -->
+      <div class="flex-1 bg-white/80 backdrop-blur-sm rounded-3xl p-4 sm:p-6 shadow-xl border-4 border-emerald-200 flex flex-col lg:flex-row items-center gap-6 relative overflow-hidden">
+        
+        <!-- Left / Top: Active Flashcard Stage -->
+        <div class="w-full lg:w-5/12 flex flex-col items-center justify-center shrink-0">
+          <div class="text-center mb-2">
+            <span id="game-status-banner" class="inline-block bg-amber-300 text-slate-900 font-display font-bold px-4 py-1 rounded-full text-sm sm:text-base shadow-sm border-2 border-amber-400">
+              Ready to play! Press START PASSING!
+            </span>
+          </div>
+
+          <!-- Flashcard Display -->
+          <div id="game-flashcard" class="w-full max-w-sm bg-white rounded-3xl p-4 sm:p-5 shadow-xl border-4 border-amber-400 flex flex-col items-center text-center transition-all duration-300">
+            <div class="w-full aspect-[4/3] bg-sky-50 rounded-2xl overflow-hidden border-2 border-sky-200 flex items-center justify-center mb-3 relative">
+              <div id="game-card-image" class="w-full h-full flex items-center justify-center"></div>
+              <div id="passing-bean-indicator" class="hidden absolute top-2 right-2 bg-emerald-500 text-white font-display font-bold px-3 py-1 rounded-full text-sm shadow-md bean-badge">
+                🫘 Passing...
+              </div>
+            </div>
+
+            <h2 id="game-card-word" class="text-3xl sm:text-4xl font-display font-bold text-slate-800 tracking-wide">
+              get up
+            </h2>
+
+            <div id="game-card-time-box" class="mt-2 bg-indigo-100 border-2 border-indigo-300 text-indigo-900 px-4 py-1.5 rounded-2xl font-extrabold text-lg sm:text-xl flex items-center gap-2">
+              <span>🕒</span>
+              <span id="game-card-time">6:30 (six thirty)</span>
+            </div>
+          </div>
+
+          <!-- Manual Card Selector (Optional Quick Switch) -->
+          <div id="manual-card-picker" class="hidden mt-3 flex items-center gap-2 bg-slate-100 p-2 rounded-2xl border-2 border-slate-200">
+            <span class="text-xs font-bold text-slate-600">Select Card:</span>
+            <select id="game-manual-select" onchange="selectSpecificGameCard(this.value)" class="bg-white border-2 border-slate-300 rounded-xl px-2 py-1 text-sm font-bold text-slate-800">
+            </select>
+          </div>
+        </div>
+
+        <!-- Right / Bottom: Student Characters Grid -->
+        <div class="flex-1 w-full flex flex-col">
+          <div class="flex items-center justify-between mb-2 px-1">
+            <h3 class="font-display font-bold text-lg sm:text-xl text-slate-700 flex items-center gap-2">
+              <span>🏫</span> Classroom Circle
+            </h3>
+            <span class="text-xs sm:text-sm font-bold text-slate-500">Watch where the bean stops!</span>
+          </div>
+
+          <div id="students-grid" class="grid gap-2.5 sm:gap-3.5 w-full place-items-center p-2 bg-sky-50/70 rounded-3xl border-2 border-sky-200 min-h-[280px]">
+            <!-- Student Characters dynamically injected here -->
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 2: FLASHCARD REVIEW MODE                          -->
+    <!-- ========================================================= -->
+    <section id="view-review" class="hidden flex-1 flex flex-col items-center justify-center gap-4">
+      
+      <!-- Review Header Controls -->
+      <div class="w-full max-w-4xl bg-white/95 rounded-3xl p-3 sm:p-4 shadow-md border-4 border-sky-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">📖</span>
+          <h2 class="font-display font-bold text-xl sm:text-2xl text-slate-800">Vocabulary Review</h2>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <span id="review-counter" class="bg-sky-100 text-sky-900 font-extrabold px-4 py-1.5 rounded-xl border-2 border-sky-300 text-base sm:text-lg">
+            Card 1 of 9
+          </span>
+          <button onclick="randomizeReviewTime()" class="btn-3d bg-amber-300 hover:bg-amber-200 text-slate-900 font-bold px-3 py-1.5 rounded-xl border-2 border-amber-500 text-sm sm:text-base flex items-center gap-1">
+            <span>🎲</span> New Time
+          </button>
+        </div>
+      </div>
+
+      <!-- Large Interactive Flashcard for Classroom Reading -->
+      <div class="w-full max-w-4xl flex items-center justify-center gap-2 sm:gap-6 my-auto">
+        
+        <!-- Previous Button -->
+        <button onclick="prevReviewCard()" class="btn-3d bg-sky-500 hover:bg-sky-400 text-white font-display font-bold text-2xl sm:text-4xl w-14 h-24 sm:w-20 sm:h-36 rounded-3xl border-4 border-sky-700 flex items-center justify-center shrink-0" aria-label="Previous Card">
+          ◀
+        </button>
+
+        <!-- Main Review Card -->
+        <div id="review-card-box" class="flex-1 max-w-xl bg-white rounded-[2rem] p-5 sm:p-8 shadow-2xl border-4 border-amber-400 flex flex-col items-center text-center card-enter">
+          <div class="w-full aspect-[4/3] bg-sky-50 rounded-3xl overflow-hidden border-4 border-sky-100 flex items-center justify-center mb-5 shadow-inner">
+            <div id="review-card-image" class="w-full h-full flex items-center justify-center"></div>
+          </div>
+
+          <h2 id="review-card-word" class="text-4xl sm:text-6xl font-display font-bold text-slate-800 mb-4 tracking-wide">
+            get up
+          </h2>
+
+          <!-- Time Reveal / Hide Box -->
+          <div class="w-full min-h-[72px] flex flex-col items-center justify-center">
+            <div id="review-time-display" class="hidden bg-indigo-100 border-4 border-indigo-300 text-indigo-900 px-6 py-2.5 rounded-2xl font-display font-bold text-xl sm:text-3xl flex items-center gap-3 mb-3 card-enter">
+              <span>🕒</span>
+              <span id="review-card-time">7:00 (seven o'clock)</span>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <button id="btn-reveal-time" onclick="toggleReviewTime(true)" class="btn-3d bg-emerald-500 hover:bg-emerald-400 text-white font-display font-bold text-lg sm:text-xl px-6 py-2.5 rounded-2xl border-2 border-emerald-700 flex items-center gap-2">
+                <span>⏰</span> Reveal Time
+              </button>
+              <button id="btn-hide-time" onclick="toggleReviewTime(false)" class="hidden btn-3d bg-slate-500 hover:bg-slate-400 text-white font-display font-bold text-lg sm:text-xl px-6 py-2.5 rounded-2xl border-2 border-slate-700 flex items-center gap-2">
+                <span>🙈</span> Hide Time
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Next Button -->
+        <button onclick="nextReviewCard()" class="btn-3d bg-sky-500 hover:bg-sky-400 text-white font-display font-bold text-2xl sm:text-4xl w-14 h-24 sm:w-20 sm:h-36 rounded-3xl border-4 border-sky-700 flex items-center justify-center shrink-0" aria-label="Next Card">
+          ▶
+        </button>
+
+      </div>
+
+      <!-- Quick Jump Dots -->
+      <div id="review-dots" class="flex flex-wrap justify-center gap-2 mt-1"></div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 3: TEACHER SETTINGS PANEL                         -->
+    <!-- ========================================================= -->
+    <section id="view-settings" class="hidden flex-1 flex flex-col gap-5 pb-10">
+      
+      <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-xl border-4 border-amber-300">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b-2 border-slate-100 pb-4 mb-5">
+          <div>
+            <h2 class="text-2xl sm:text-3xl font-display font-bold text-slate-800 flex items-center gap-2">
+              <span>⚙️</span> Teacher Settings
+            </h2>
+            <p class="text-sm font-bold text-slate-500">Customize students, game modes, music, and vocabulary flashcards.</p>
+          </div>
+          <button onclick="switchTab('game')" class="btn-3d bg-emerald-500 text-white font-display font-bold text-lg px-6 py-2.5 rounded-2xl border-2 border-emerald-700">
+            ✔ Done & Back to Game
+          </button>
+        </div>
+
+        <!-- Grid of Core Settings -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          
+          <!-- 1. Classroom & Passing Rules -->
+          <div class="bg-sky-50 p-4 sm:p-5 rounded-3xl border-2 border-sky-200 flex flex-col gap-4">
+            <h3 class="font-display font-bold text-xl text-sky-900 flex items-center gap-2">
+              <span>🏫</span> 1. Classroom & Passing Mode
+            </h3>
+
+            <!-- Number of Students -->
+            <div>
+              <label class="block font-extrabold text-slate-700 mb-1">
+                Number of Students (2 – 40): <span id="setting-count-label" class="text-sky-600 text-xl">12</span>
+              </label>
+              <div class="flex items-center gap-3">
+                <button onclick="adjustStudentCount(-1)" class="btn-3d bg-white border-2 border-slate-300 w-10 h-10 rounded-xl font-bold text-xl">-</button>
+                <input id="setting-student-count" type="range" min="2" max="40" value="12" oninput="setStudentCount(this.value)" class="flex-1 h-3 bg-sky-200 rounded-lg appearance-none cursor-pointer accent-sky-600">
+                <button onclick="adjustStudentCount(1)" class="btn-3d bg-white border-2 border-slate-300 w-10 h-10 rounded-xl font-bold text-xl">+</button>
+              </div>
+            </div>
+
+            <!-- Individual vs Pair Mode -->
+            <div>
+              <label class="block font-extrabold text-slate-700 mb-1.5">Passing Mode:</label>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button id="btn-mode-individual" onclick="setGameMode('individual')" class="btn-3d py-2.5 px-3 rounded-2xl font-bold text-base border-2 bg-emerald-500 text-white border-emerald-700">
+                  🧑 Individual (1)
+                </button>
+                <button id="btn-mode-pair" onclick="setGameMode('pair')" class="btn-3d py-2.5 px-3 rounded-2xl font-bold text-base border-2 bg-white text-slate-700 border-slate-300">
+                  🧑‍🤝‍🧑 Pair Mode (2)
+                </button>
+              </div>
+            </div>
+
+            <!-- Auto Stop vs Manual Stop -->
+            <div>
+              <label class="block font-extrabold text-slate-700 mb-1.5">Stopping Control:</label>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button id="btn-stop-auto" onclick="setAutoStop(true)" class="btn-3d py-2 px-3 rounded-2xl font-bold text-sm border-2 bg-emerald-500 text-white border-emerald-700">
+                  🎲 Auto Random Stop
+                </button>
+                <button id="btn-stop-manual" onclick="setAutoStop(false)" class="btn-3d py-2 px-3 rounded-2xl font-bold text-sm border-2 bg-white text-slate-700 border-slate-300">
+                  ✋ Teacher Stops Manually
+                </button>
+              </div>
+              <div id="auto-duration-box" class="mt-2 flex items-center gap-2 text-xs font-bold text-slate-600">
+                <span>Random Stop Range:</span>
+                <select id="setting-duration" onchange="state.stopRange = this.value" class="bg-white border border-slate-300 rounded-lg px-2 py-1">
+                  <option value="short">Fast (3 – 6 sec)</option>
+                  <option value="medium" selected>Normal (5 – 10 sec)</option>
+                  <option value="long">Long (8 – 15 sec)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Card Selection Mode -->
+            <div>
+              <label class="block font-extrabold text-slate-700 mb-1.5">Vocabulary Selection per Round:</label>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button id="btn-card-random" onclick="setCardSelectionMode('random')" class="btn-3d py-2 px-3 rounded-2xl font-bold text-sm border-2 bg-emerald-500 text-white border-emerald-700">
+                  🔀 Random Card
+                </button>
+                <button id="btn-card-manual" onclick="setCardSelectionMode('manual')" class="btn-3d py-2 px-3 rounded-2xl font-bold text-sm border-2 bg-white text-slate-700 border-slate-300">
+                  👆 Teacher Picks Card
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Music & Time Settings -->
+          <div class="bg-rose-50 p-4 sm:p-5 rounded-3xl border-2 border-rose-200 flex flex-col gap-4">
+            <h3 class="font-display font-bold text-xl text-rose-900 flex items-center gap-2">
+              <span>🎵</span> 2. Music (YouTube or Offline MP3) & Time
+            </h3>
+
+            <!-- YouTube URL Input -->
+            <div>
+              <label class="block font-extrabold text-slate-700 mb-1">Option A: YouTube Video URL:</label>
+              <div class="flex gap-2">
+                <input id="setting-yt-url" type="text" placeholder="Paste YouTube link (e.g. https://youtu.be/...)" class="flex-1 bg-white border-2 border-rose-300 rounded-xl px-3 py-2 text-sm font-bold text-slate-800 focus:outline-none focus:border-rose-500">
+                <button onclick="loadYouTubeUrl()" class="btn-3d bg-rose-500 text-white font-bold px-4 py-2 rounded-xl border-2 border-rose-700 text-sm">
+                  Load
+                </button>
+              </div>
+            </div>
+
+            <!-- Offline MP3 File Upload -->
+            <div>
+              <label class="block font-extrabold text-slate-700 mb-1">Option B: Offline MP3 / Audio File:</label>
+              <div class="flex items-center gap-2">
+                <label class="flex-1 btn-3d bg-indigo-500 hover:bg-indigo-400 text-white text-center font-bold py-2 px-3 rounded-xl border-2 border-indigo-700 text-sm cursor-pointer">
+                  📂 Choose Offline MP3 File
+                  <input id="setting-mp3-input" type="file" accept="audio/mp3,audio/mpeg,audio/*" onchange="handleMp3Upload(event)" class="hidden">
+                </label>
+                <button onclick="clearMusicSource()" class="btn-3d bg-white text-rose-700 border-2 border-rose-300 px-3 py-2 rounded-xl font-bold text-xs sm:text-sm">
+                  ✖ Clear Audio
+                </button>
+              </div>
+              <p id="yt-status-text" class="text-xs font-bold text-slate-600 mt-1.5">
+                No YouTube URL or MP3 loaded. Built-in cheerful game music will play automatically!
+              </p>
+              <div class="flex flex-wrap gap-2 mt-2">
+                <button onclick="playMusic()" class="btn-3d bg-emerald-500 text-white px-3 py-1.5 rounded-xl font-bold text-xs">▶ Play Music</button>
+                <button onclick="pauseMusic()" class="btn-3d bg-amber-400 text-slate-900 px-3 py-1.5 rounded-xl font-bold text-xs">⏸ Pause</button>
+                <button onclick="stopMusic()" class="btn-3d bg-slate-600 text-white px-3 py-1.5 rounded-xl font-bold text-xs">⏹ Stop</button>
+              </div>
+            </div>
+
+            <!-- Show / Hide Time Toggle -->
+            <div class="pt-2 border-t border-rose-200">
+              <label class="block font-extrabold text-slate-700 mb-1.5">Display Time on Flashcards:</label>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button id="btn-time-show" onclick="setShowTime(true)" class="btn-3d py-2 px-3 rounded-2xl font-bold text-sm border-2 bg-emerald-500 text-white border-emerald-700">
+                  ⏰ Show Time
+                </button>
+                <button id="btn-time-hide" onclick="setShowTime(false)" class="btn-3d py-2 px-3 rounded-2xl font-bold text-sm border-2 bg-white text-slate-700 border-slate-300">
+                  🙈 Hide Time
+                </button>
+              </div>
+            </div>
+
+            <!-- Editable Random Time Pool -->
+            <div>
+              <label class="block font-extrabold text-slate-700 mb-1">Random Time Choices (comma separated):</label>
+              <textarea id="setting-time-pool" rows="2" onchange="updateTimePool(this.value)" class="w-full bg-white border-2 border-rose-300 rounded-xl p-2 text-sm font-bold text-slate-800 focus:outline-none focus:border-rose-500"></textarea>
+              <p class="text-xs font-semibold text-slate-500 mt-0.5">Used when a card's time is set to "Random".</p>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 3. Vocabulary Flashcards Manager -->
+        <div class="mt-6 bg-amber-50 p-4 sm:p-5 rounded-3xl border-2 border-amber-200">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="font-display font-bold text-xl text-amber-950 flex items-center gap-2">
+                <span>🗂️</span> 3. Vocabulary Flashcards & Picture Uploads
+              </h3>
+              <p class="text-xs sm:text-sm font-bold text-amber-800">Edit words, assign fixed or random times, or upload JPEG/PNG pictures.</p>
+            </div>
+
+            <div class="flex gap-2">
+              <button onclick="resetDefaultVocab()" class="btn-3d bg-white text-slate-700 border-2 border-slate-300 font-bold px-3 py-2 rounded-xl text-xs sm:text-sm">
+                ↺ Reset Defaults
+              </button>
+              <button onclick="addNewVocabCard()" class="btn-3d bg-emerald-500 text-white border-2 border-emerald-700 font-display font-bold px-4 py-2 rounded-xl text-sm sm:text-base flex items-center gap-1">
+                <span>➕</span> Add New Word
+              </button>
+            </div>
+          </div>
+
+          <!-- Cards List -->
+          <div id="settings-vocab-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <!-- Vocabulary editor items injected here -->
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- WINNER CELEBRATION MODAL                                  -->
+  <!-- ========================================================= -->
+  <div id="winner-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white w-full max-w-3xl rounded-[2.5rem] p-5 sm:p-8 shadow-2xl border-8 border-amber-400 flex flex-col items-center text-center relative card-enter max-h-[95vh] overflow-y-auto">
+      
+      <!-- Celebration Header -->
+      <div class="bg-amber-300 text-slate-900 font-display font-bold px-6 py-1.5 rounded-full text-lg sm:text-2xl border-2 border-amber-500 shadow-sm mb-4">
+        🎉 TIME'S UP! WHO HAS THE BEAN? 🎉
+      </div>
+
+      <!-- Selected Student(s) & Flashcard Container -->
+      <div class="w-full flex flex-col md:flex-row items-center justify-center gap-6 my-2">
+        
+        <!-- Winning Student Character(s) -->
+        <div id="winner-students-display" class="flex items-center justify-center gap-4">
+          <!-- Injected dynamically -->
+        </div>
+
+        <!-- Winning Flashcard -->
+        <div class="w-full max-w-xs sm:max-w-sm bg-sky-50 rounded-3xl p-4 border-4 border-sky-300 shadow-lg flex flex-col items-center">
+          <div class="w-full aspect-[4/3] bg-white rounded-2xl overflow-hidden border-2 border-sky-200 flex items-center justify-center mb-3">
+            <div id="winner-card-image" class="w-full h-full flex items-center justify-center"></div>
+          </div>
+          <h3 id="winner-card-word" class="text-3xl sm:text-4xl font-display font-bold text-slate-800">
+            get up
+          </h3>
+          <div id="winner-card-time-box" class="mt-2 bg-indigo-500 text-white px-5 py-1.5 rounded-2xl font-display font-bold text-lg sm:text-xl flex items-center gap-2 shadow">
+            <span>🕒</span>
+            <span id="winner-card-time">6:30 (six thirty)</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Continue Next Round Button -->
+      <div class="mt-6 flex flex-wrap items-center justify-center gap-4 w-full">
+        <button onclick="continueNextRound()" class="btn-3d bg-emerald-500 hover:bg-emerald-400 text-white font-display font-bold text-xl sm:text-3xl px-8 sm:px-12 py-4 rounded-3xl border-4 border-emerald-700 flex items-center gap-3 shadow-xl">
+          <span>Continue – Next Round</span>
+          <span>➡️</span>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- CUSTOM TOAST MESSAGE BOX (NO ALERT())                     -->
+  <!-- ========================================================= -->
+  <div id="toast-box" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-800 text-white font-bold px-6 py-3 rounded-2xl shadow-2xl border-2 border-amber-400 transition-all duration-300 opacity-0 pointer-events-none text-sm sm:text-base">
+    Notification
+  </div>
+
+  <script>
+    /* ============================================================================
+       1. CUSTOM CUTE CARTOON SVG ILLUSTRATIONS FOR DEFAULT VOCABULARY
+       ============================================================================ */
+    const DEFAULT_SVGS = {
+      'get-up': `
+        <svg viewBox="0 0 240 180" class="w-full h-full">
+          <rect width="240" height="180" fill="#FFF9C4"/>
+          <!-- Window & Sun -->
+          <rect x="20" y="20" width="55" height="55" rx="8" fill="#81D4FA" stroke="#5D4037" stroke-width="4"/>
+          <circle cx="47" cy="47" r="14" fill="#FFD54F"/>
+          <!-- Bed -->
+          <rect x="55" y="105" width="135" height="45" rx="8" fill="#FF8A65" stroke="#4E342E" stroke-width="4"/>
+          <rect x="50" y="75" width="16" height="85" rx="6" fill="#8D6E63" stroke="#4E342E" stroke-width="4"/>
+          <rect x="180" y="95" width="16" height="65" rx="6" fill="#8D6E63" stroke="#4E342E" stroke-width="4"/>
+          <!-- Pillow -->
+          <rect x="70" y="90" width="38" height="20" rx="8" fill="#FFFFFF" stroke="#B0BEC5" stroke-width="3"/>
+          <!-- Cute Kid Stretching -->
+          <circle cx="122" cy="78" r="22" fill="#FFCCBC" stroke="#4E342E" stroke-width="3.5"/>
+          <path d="M102 72 Q122 50 142 72" fill="#5D4037"/>
+          <circle cx="115" cy="77" r="2.5" fill="#3E2723"/>
+          <circle cx="129" cy="77" r="2.5" fill="#3E2723"/>
+          <ellipse cx="122" cy="86" rx="5" ry="6" fill="#FF7043"/>
+          <!-- Arms Stretching Up -->
+          <path d="M104 92 L82 65" stroke="#FFCCBC" stroke-width="9" stroke-linecap="round"/>
+          <path d="M140 92 L162 65" stroke="#FFCCBC" stroke-width="9" stroke-linecap="round"/>
+          <!-- Blanket -->
+          <path d="M95 105 L182 105 L182 145 L95 145 Z" fill="#4FC3F7" stroke="#0277BD" stroke-width="3.5"/>
+        </svg>`,
+      'get-dressed': `
+        <svg viewBox="0 0 240 180" class="w-full h-full">
+          <rect width="240" height="180" fill="#E1F5FE"/>
+          <!-- Wardrobe -->
+          <rect x="25" y="25" width="55" height="130" rx="6" fill="#D7CCC8" stroke="#5D4037" stroke-width="4"/>
+          <line x1="52" y1="25" x2="52" y2="155" stroke="#5D4037" stroke-width="3"/>
+          <!-- Kid putting on colorful shirt -->
+          <circle cx="135" cy="52" r="22" fill="#FFCCBC" stroke="#4E342E" stroke-width="3.5"/>
+          <path d="M115 46 Q135 24 155 46" fill="#3E2723"/>
+          <circle cx="128" cy="51" r="2.5" fill="#3E2723"/>
+          <circle cx="142" cy="51" r="2.5" fill="#3E2723"/>
+          <path d="M129 60 Q135 66 141 60" stroke="#3E2723" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          <!-- T-Shirt -->
+          <path d="M112 76 L158 76 L166 105 L153 110 L150 95 L150 125 L120 125 L120 95 L117 110 L104 105 Z" fill="#FFD54F" stroke="#F57F17" stroke-width="3.5"/>
+          <!-- Pants -->
+          <path d="M120 125 L150 125 L154 162 L139 162 L135 140 L131 162 L116 162 Z" fill="#42A5F5" stroke="#1565C0" stroke-width="3.5"/>
+          <!-- Cap / Shoe -->
+          <ellipse cx="195" cy="155" rx="16" ry="8" fill="#EF5350" stroke="#B71C1C" stroke-width="3"/>
+        </svg>`,
+      'go-to-school': `
+        <svg viewBox="0 0 240 180" class="w-full h-full">
+          <rect width="240" height="180" fill="#E8F5E9"/>
+          <!-- School Building in Background -->
+          <rect x="135" y="42" width="85" height="65" rx="4" fill="#FFCC80" stroke="#E65100" stroke-width="3.5"/>
+          <polygon points="130,42 177,15 225,42" fill="#EF5350" stroke="#B71C1C" stroke-width="3.5"/>
+          <circle cx="177" cy="32" r="7" fill="#FFF" stroke="#333" stroke-width="2"/>
+          <rect x="168" y="80" width="18" height="27" fill="#8D6E63"/>
+          <!-- Sidewalk -->
+          <path d="M0 145 Q120 135 240 145 L240 180 L0 180 Z" fill="#CFD8DC"/>
+          <!-- Kid Walking with Backpack -->
+          <rect x="52" y="78" width="22" height="32" rx="8" fill="#FF7043" stroke="#BF360C" stroke-width="3"/>
+          <circle cx="78" cy="58" r="20" fill="#FFCCBC" stroke="#4E342E" stroke-width="3.5"/>
+          <path d="M60 52 Q78 32 96 52" fill="#5D4037"/>
+          <circle cx="84" cy="57" r="2.5" fill="#3E2723"/>
+          <path d="M80 65 Q86 70 90 64" stroke="#3E2723" stroke-width="2.5" fill="none"/>
+          <rect x="65" y="78" width="26" height="40" rx="8" fill="#4DD0E1" stroke="#00838F" stroke-width="3.5"/>
+          <path d="M72 118 L60 152" stroke="#1E88E5" stroke-width="9" stroke-linecap="round"/>
+          <path d="M84 118 L98 150" stroke="#1E88E5" stroke-width="9" stroke-linecap="round"/>
+        </svg>`,
+      'have-lunch': `
+        <svg viewBox="0 0 240 180" class="w-full h-full">
+          <rect width="240" height="180" fill="#FFF3E0"/>
+          <!-- Kid behind table -->
+          <circle cx="120" cy="56" r="22" fill="#FFCCBC" stroke="#4E342E" stroke-width="3.5"/>
+          <path d="M100 50 Q120 28 140 50" fill="#4E342E"/>
+          <circle cx="113" cy="55" r="2.5" fill="#3E2723"/>
+          <circle cx="127" cy="55" r="2.5" fill="#3E2723"/>
+          <path d="M113 64 Q120 72 127 64" stroke="#3E2723" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          <rect x="96" y="78" width="48" height="38" rx="10" fill="#81C784" stroke="#2E7D32" stroke-width="3.5"/>
+          <!-- Lunch Table -->
+          <rect x="30" y="112" width="180" height="14" rx="6" fill="#BCAAA4" stroke="#5D4037" stroke-width="3.5"/>
+          <rect x="50" y="126" width="12" height="45" fill="#8D6E63"/>
+          <rect x="178" y="126" width="12" height="45" fill="#8D6E63"/>
+          <!-- Sandwich, Apple & Juice -->
+          <polygon points="85,110 115,110 100,90" fill="#FFE082" stroke="#F57F17" stroke-width="3"/>
+          <circle cx="140" cy="102" r="10" fill="#EF5350" stroke="#B71C1C" stroke-width="2.5"/>
+          <rect x="160" y="88" width="16" height="22" rx="3" fill="#FFA726" stroke="#E65100" stroke-width="2.5"/>
+        </svg>`,
+      'go-home': `
+        <svg viewBox="0 0 240 180" class="w-full h-full">
+          <rect width="240" height="180" fill="#FFE0B2"/>
+          <!-- Sunset -->
+          <circle cx="45" cy="45" r="22" fill="#FF7043" opacity="0.8"/>
+          <!-- Cozy House -->
+          <rect x="145" y="65" width="75" height="60" rx="4" fill="#FFF9C4" stroke="#F57F17" stroke-width="3.5"/>
+          <polygon points="138,65 182,32 226,65" fill="#8D6E63" stroke="#4E342E" stroke-width="3.5"/>
+          <rect x="173" y="92" width="18" height="33" fill="#FF8A65" stroke="#4E342E" stroke-width="2.5"/>
+          <!-- Path -->
+          <path d="M0 150 Q120 135 240 150 L240 180 L0 180 Z" fill="#A5D6A7"/>
+          <!-- Kid Walking Toward House -->
+          <circle cx="85" cy="70" r="20" fill="#FFCCBC" stroke="#4E342E" stroke-width="3.5"/>
+          <path d="M67 64 Q85 44 103 64" fill="#5D4037"/>
+          <circle cx="91" cy="69" r="2.5" fill="#3E2723"/>
+          <path d="M86 77 Q92 82 96 76" stroke="#3E2723" stroke-width="2.5" fill="none"/>
+          <rect x="60" y="90" width="20" height="30" rx="7" fill="#42A5F5" stroke="#1565C0" stroke-width="3"/>
+          <rect x="73" y="90" width="24" height="38" rx="8" fill="#FFCA28" stroke="#F57F17" stroke-width="3.5"/>
+          <path d="M80 128 L68 158" stroke="#5C6BC0" stroke-width="9" stroke-linecap="round"/>
+          <path d="M90 128 L104 156" stroke="#5C6BC0" stroke-width="9" stroke-linecap="round"/>
+        </svg>`,
+      'do-my-homework': `
+        <svg viewBox="0 0 240 180" class="w-full h-full">
+          <rect width="240" height="180" fill="#EDE7F6"/>
+          <!-- Desk Lamp -->
+          <path d="M45 115 L45 70 L68 55" stroke="#455A64" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <polygon points="58,52 80,45 75,68" fill="#FFD54F" stroke="#F57F17" stroke-width="3"/>
+          <!-- Kid Writing -->
+          <circle cx="130" cy="62" r="22" fill="#FFCCBC" stroke="#4E342E" stroke-width="3.5"/>
+          <path d="M110 56 Q130 34 150 56" fill="#3E2723"/>
+          <circle cx="123" cy="63" r="2.5" fill="#3E2723"/>
+          <circle cx="137" cy="63" r="2.5" fill="#3E2723"/>
+          <path d="M125 71 Q130 75 135 71" stroke="#3E2723" stroke-width="2.5" fill="none"/>
+          <rect x="106" y="84" width="48" height="36" rx="10" fill="#4FC3F7" stroke="#0277BD" stroke-width="3.5"/>
+          <!-- Desk -->
+          <rect x="25" y="115" width="190" height="14" rx="6" fill="#A1887F" stroke="#4E342E" stroke-width="3.5"/>
+          <rect x="45" y="129" width="12" height="45" fill="#6D4C41"/>
+          <rect x="183" y="129" width="12" height="45" fill="#6D4C41"/>
+          <!-- Notebook & Books -->
+          <rect x="95" y="103" width="55" height="12" rx="3" fill="#FFFFFF" stroke="#90A4AE" stroke-width="2.5"/>
+          <rect x="165" y="95" width="32" height="10" rx="2" fill="#EF5350" stroke="#B71C1C" stroke-width="2"/>
+          <rect x="165" y="105" width="32" height="10" rx="2" fill="#66BB6A" stroke="#1B5E20" stroke-width="2"/>
+        </svg>`,
+      'have-dinner': `
+        <svg viewBox="0 0 240 180" class="w-full h-full">
+          <rect width="240" height="180" fill="#FFF8E1"/>
+          <!-- Evening Window -->
+          <rect x="175" y="20" width="45" height="45" rx="6" fill="#283593" stroke="#5D4037" stroke-width="3.5"/>
+          <circle cx="195" cy="38" r="8" fill="#FFF59D"/>
+          <!-- Kid Eating Dinner -->
+          <circle cx="115" cy="56" r="22" fill="#FFCCBC" stroke="#4E342E" stroke-width="3.5"/>
+          <path d="M95 50 Q115 28 135 50" fill="#5D4037"/>
+          <circle cx="108" cy="55" r="2.5" fill="#3E2723"/>
+          <circle cx="122" cy="55" r="2.5" fill="#3E2723"/>
+          <path d="M108 64 Q115 71 122 64" stroke="#3E2723" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          <rect x="91" y="78" width="48" height="38" rx="10" fill="#FF8A65" stroke="#D84315" stroke-width="3.5"/>
+          <!-- Dining Table -->
+          <rect x="30" y="112" width="180" height="14" rx="6" fill="#8D6E63" stroke="#4E342E" stroke-width="3.5"/>
+          <rect x="50" y="126" width="12" height="45" fill="#5D4037"/>
+          <rect x="178" y="126" width="12" height="45" fill="#5D4037"/>
+          <!-- Bowl of Spaghetti & Cup -->
+          <path d="M92 102 Q115 120 138 102 Z" fill="#FFFFFF" stroke="#78909C" stroke-width="3"/>
+          <path d="M96 102 Q115 90 134 102" fill="#FFCA28" stroke="#F57F17" stroke-width="2.5"/>
+          <rect x="152" y="92" width="14" height="20" rx="3" fill="#4FC3F7" stroke="#0277BD" stroke-width="2.5"/>
+        </svg>`,
+      'take-a-shower': `
+        <svg viewBox="0 0 240 180" class="w-full h-full">
+          <rect width="240" height="180" fill="#E0F7FA"/>
+          <!-- Showerhead & Water Drops -->
+          <path d="M40 165 L40 35 Q40 20 55 20 L75 20 L82 32" stroke="#78909C" stroke-width="6" fill="none" stroke-linecap="round"/>
+          <polygon points="70,32 95,32 88,24 77,24" fill="#B0BEC5" stroke="#455A64" stroke-width="2.5"/>
+          <line x1="76" y1="40" x2="88" y2="75" stroke="#29B6F6" stroke-width="3" stroke-dasharray="6,6" stroke-linecap="round"/>
+          <line x1="84" y1="40" x2="100" y2="75" stroke="#29B6F6" stroke-width="3" stroke-dasharray="6,6" stroke-linecap="round"/>
+          <line x1="92" y1="40" x2="112" y2="75" stroke="#29B6F6" stroke-width="3" stroke-dasharray="6,6" stroke-linecap="round"/>
+          <!-- Kid in Bathtub with Bubbles -->
+          <circle cx="132" cy="78" r="21" fill="#FFCCBC" stroke="#4E342E" stroke-width="3.5"/>
+          <circle cx="122" cy="58" r="8" fill="#FFFFFF" stroke="#90CAF9" stroke-width="2"/>
+          <circle cx="134" cy="55" r="9" fill="#FFFFFF" stroke="#90CAF9" stroke-width="2"/>
+          <circle cx="145" cy="60" r="7" fill="#FFFFFF" stroke="#90CAF9" stroke-width="2"/>
+          <circle cx="125" cy="77" r="2.5" fill="#3E2723"/>
+          <circle cx="139" cy="77" r="2.5" fill="#3E2723"/>
+          <path d="M126 85 Q132 91 138 85" stroke="#3E2723" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          <!-- Bathtub -->
+          <path d="M60 105 L195 105 L185 150 Q182 160 170 160 L85 160 Q73 160 70 150 Z" fill="#FFFFFF" stroke="#0288D1" stroke-width="4"/>
+          <!-- Bubbles & Rubber Duck -->
+          <circle cx="85" cy="103" r="9" fill="#E1F5FE" stroke="#4FC3F7" stroke-width="2"/>
+          <circle cx="105" cy="102" r="10" fill="#E1F5FE" stroke="#4FC3F7" stroke-width="2"/>
+          <circle cx="155" cy="103" r="9" fill="#E1F5FE" stroke="#4FC3F7" stroke-width="2"/>
+          <circle cx="176" cy="95" r="8" fill="#FFEE58" stroke="#F57F17" stroke-width="2"/>
+          <circle cx="182" cy="87" r="5" fill="#FFEE58" stroke="#F57F17" stroke-width="2"/>
+        </svg>`,
+      'go-to-bed': `
+        <svg viewBox="0 0 240 180" class="w-full h-full">
+          <rect width="240" height="180" fill="#1A237E"/>
+          <!-- Night Window with Moon & Stars -->
+          <rect x="160" y="20" width="55" height="55" rx="8" fill="#283593" stroke="#90CAF9" stroke-width="3.5"/>
+          <circle cx="182" cy="42" r="11" fill="#FFF59D"/>
+          <circle cx="187" cy="39" r="9" fill="#283593"/>
+          <circle cx="202" cy="34" r="2" fill="#FFF"/>
+          <circle cx="200" cy="56" r="2" fill="#FFF"/>
+          <!-- Bed -->
+          <rect x="35" y="105" width="155" height="45" rx="8" fill="#8D6E63" stroke="#3E2723" stroke-width="4"/>
+          <rect x="30" y="75" width="16" height="85" rx="6" fill="#6D4C41" stroke="#3E2723" stroke-width="4"/>
+          <rect x="180" y="95" width="16" height="65" rx="6" fill="#6D4C41" stroke="#3E2723" stroke-width="4"/>
+          <!-- Pillow & Sleeping Kid -->
+          <rect x="48" y="88" width="42" height="22" rx="8" fill="#E8EAF6" stroke="#9FA8DA" stroke-width="3"/>
+          <circle cx="72" cy="92" r="18" fill="#FFCCBC" stroke="#4E342E" stroke-width="3"/>
+          <path d="M56 84 Q72 68 88 84" fill="#4E342E"/>
+          <path d="M64 92 Q67 95 70 92" stroke="#3E2723" stroke-width="2.2" fill="none"/>
+          <path d="M75 92 Q78 95 81 92" stroke="#3E2723" stroke-width="2.2" fill="none"/>
+          <path d="M69 99 Q73 102 76 99" stroke="#3E2723" stroke-width="2" fill="none"/>
+          <!-- Cozy Blanket -->
+          <path d="M88 102 L182 102 L182 145 L88 145 Z" fill="#5C6BC0" stroke="#283593" stroke-width="3.5"/>
+          <text x="108" y="72" fill="#FFF59D" font-family="Fredoka, sans-serif" font-weight="bold" font-size="18">Zzz...</text>
+        </svg>`
+    };
+
+    /* Cute Genderless Animal & Pocket-Monster Style Avatars */
+    function getStudentAvatarSVG(index) {
+      const critters = [
+        // 0: Yellow Electric Critter
+        `<svg viewBox="0 0 80 80" class="w-full h-full">
+          <circle cx="40" cy="40" r="38" fill="#FFF9C4"/>
+          <polygon points="18,32 10,8 30,22" fill="#FFD54F" stroke="#5D4037" stroke-width="2.5"/>
+          <polygon points="10,8 14,17 21,15" fill="#3E2723"/>
+          <polygon points="62,32 70,8 50,22" fill="#FFD54F" stroke="#5D4037" stroke-width="2.5"/>
+          <polygon points="70,8 66,17 59,15" fill="#3E2723"/>
+          <circle cx="40" cy="45" r="24" fill="#FFD54F" stroke="#5D4037" stroke-width="2.5"/>
+          <circle cx="31" cy="42" r="3" fill="#212121"/>
+          <circle cx="49" cy="42" r="3" fill="#212121"/>
+          <circle cx="24" cy="49" r="4.5" fill="#EF5350"/>
+          <circle cx="56" cy="49" r="4.5" fill="#EF5350"/>
+          <path d="M35 50 Q40 55 45 50" stroke="#3E2723" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        </svg>`,
+        // 1: Pink Bunny
+        `<svg viewBox="0 0 80 80" class="w-full h-full">
+          <circle cx="40" cy="40" r="38" fill="#FCE4EC"/>
+          <ellipse cx="29" cy="18" rx="6" ry="15" fill="#F8BBD0" stroke="#880E4F" stroke-width="2.5"/>
+          <ellipse cx="51" cy="18" rx="6" ry="15" fill="#F8BBD0" stroke="#880E4F" stroke-width="2.5"/>
+          <circle cx="40" cy="47" r="23" fill="#F8BBD0" stroke="#880E4F" stroke-width="2.5"/>
+          <circle cx="32" cy="44" r="2.8" fill="#212121"/>
+          <circle cx="48" cy="44" r="2.8" fill="#212121"/>
+          <polygon points="37,49 43,49 40,52" fill="#EC407A"/>
+          <path d="M35 54 Q40 58 45 54" stroke="#880E4F" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+        </svg>`,
+        // 2: Mint Bulb Critter
+        `<svg viewBox="0 0 80 80" class="w-full h-full">
+          <circle cx="40" cy="40" r="38" fill="#E0F2F1"/>
+          <path d="M26 24 Q40 6 54 24 Z" fill="#66BB6A" stroke="#1B5E20" stroke-width="2.5"/>
+          <circle cx="40" cy="46" r="24" fill="#80CBC4" stroke="#004D40" stroke-width="2.5"/>
+          <circle cx="31" cy="43" r="3" fill="#B71C1C"/>
+          <circle cx="49" cy="43" r="3" fill="#B71C1C"/>
+          <path d="M33 52 Q40 58 47 52" stroke="#004D40" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        </svg>`,
+        // 3: Orange Fire Fox / Cub
+        `<svg viewBox="0 0 80 80" class="w-full h-full">
+          <circle cx="40" cy="40" r="38" fill="#FFF3E0"/>
+          <polygon points="18,35 16,12 34,24" fill="#FF7043" stroke="#BF360C" stroke-width="2.5"/>
+          <polygon points="62,35 64,12 46,24" fill="#FF7043" stroke="#BF360C" stroke-width="2.5"/>
+          <circle cx="40" cy="45" r="23" fill="#FF8A65" stroke="#BF360C" stroke-width="2.5"/>
+          <path d="M22 48 Q40 66 58 48 Q49 67 40 67 Q31 67 22 48 Z" fill="#FFF8E1"/>
+          <circle cx="32" cy="42" r="2.8" fill="#212121"/>
+          <circle cx="48" cy="42" r="2.8" fill="#212121"/>
+          <circle cx="40" cy="48" r="2.5" fill="#3E2723"/>
+          <path d="M35 53 Q40 57 45 53" stroke="#3E2723" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+        </svg>`,
+        // 4: Sky Blue Turtle / Aqua Critter
+        `<svg viewBox="0 0 80 80" class="w-full h-full">
+          <circle cx="40" cy="40" r="38" fill="#E1F5FE"/>
+          <circle cx="40" cy="44" r="24" fill="#4FC3F7" stroke="#01579B" stroke-width="2.5"/>
+          <circle cx="32" cy="41" r="3" fill="#212121"/>
+          <circle cx="48" cy="41" r="3" fill="#212121"/>
+          <path d="M32 50 Q40 58 48 50" stroke="#01579B" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        </svg>`,
+        // 5: Cute Panda
+        `<svg viewBox="0 0 80 80" class="w-full h-full">
+          <circle cx="40" cy="40" r="38" fill="#F3E5F5"/>
+          <circle cx="22" cy="24" r="8" fill="#212121"/>
+          <circle cx="58" cy="24" r="8" fill="#212121"/>
+          <circle cx="40" cy="45" r="23" fill="#FFFFFF" stroke="#212121" stroke-width="2.5"/>
+          <ellipse cx="31" cy="42" rx="5" ry="6" fill="#212121"/>
+          <ellipse cx="49" cy="42" rx="5" ry="6" fill="#212121"/>
+          <circle cx="31" cy="41" r="2" fill="#FFFFFF"/>
+          <circle cx="49" cy="41" r="2" fill="#FFFFFF"/>
+          <ellipse cx="40" cy="49" rx="3" ry="2" fill="#212121"/>
+          <path d="M35 54 Q40 58 45 54" stroke="#212121" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+        </svg>`,
+        // 6: Happy Green Frog
+        `<svg viewBox="0 0 80 80" class="w-full h-full">
+          <circle cx="40" cy="40" r="38" fill="#E8F5E9"/>
+          <circle cx="28" cy="25" r="9" fill="#81C784" stroke="#2E7D32" stroke-width="2.5"/>
+          <circle cx="52" cy="25" r="9" fill="#81C784" stroke="#2E7D32" stroke-width="2.5"/>
+          <ellipse cx="40" cy="46" rx="25" ry="20" fill="#81C784" stroke="#2E7D32" stroke-width="2.5"/>
+          <circle cx="28" cy="25" r="3.5" fill="#212121"/>
+          <circle cx="52" cy="25" r="3.5" fill="#212121"/>
+          <circle cx="25" cy="46" r="3.5" fill="#FF8A80" opacity="0.7"/>
+          <circle cx="55" cy="46" r="3.5" fill="#FF8A80" opacity="0.7"/>
+          <path d="M31 48 Q40 57 49 48" stroke="#1B5E20" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        </svg>`,
+        // 7: Cozy Brown Bear
+        `<svg viewBox="0 0 80 80" class="w-full h-full">
+          <circle cx="40" cy="40" r="38" fill="#EFEBE9"/>
+          <circle cx="22" cy="25" r="8" fill="#8D6E63" stroke="#4E342E" stroke-width="2.5"/>
+          <circle cx="58" cy="25" r="8" fill="#8D6E63" stroke="#4E342E" stroke-width="2.5"/>
+          <circle cx="40" cy="45" r="23" fill="#A1887F" stroke="#4E342E" stroke-width="2.5"/>
+          <ellipse cx="40" cy="50" rx="9" ry="7" fill="#D7CCC8"/>
+          <circle cx="31" cy="41" r="2.8" fill="#212121"/>
+          <circle cx="49" cy="41" r="2.8" fill="#212121"/>
+          <circle cx="40" cy="47" r="2.5" fill="#3E2723"/>
+          <path d="M36 52 Q40 56 44 52" stroke="#3E2723" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+        </svg>`
+      ];
+      return critters[index % critters.length];
+    }
+
+    /* ============================================================================
+       2. APPLICATION STATE & DEFAULT DATA
+       ============================================================================ */
+    const DEFAULT_TIME_POOL = [
+      "3:09 (three oh nine)",
+      "4:55 (four fifty-five)",
+      "6:00 (six o'clock)",
+      "6:15 (six fifteen)",
+      "6:30 (six thirty)",
+      "7:00 (seven o'clock)",
+      "7:12 (seven twelve)",
+      "7:30 (seven thirty)",
+      "8:05 (eight oh five)",
+      "8:15 (eight fifteen)",
+      "12:00 (twelve o'clock)",
+      "12:30 (twelve thirty)",
+      "4:00 (four o'clock)",
+      "4:30 (four thirty)",
+      "5:20 (five twenty)",
+      "6:45 (six forty-five)",
+      "7:45 (seven forty-five)",
+      "8:30 (eight thirty)",
+      "9:00 (nine o'clock)"
+    ];
+
+    const DEFAULT_VOCAB = [
+      { id: 'v1', word: 'get up', svgKey: 'get-up', customImg: null, timeMode: 'random', fixedTime: "6:30 (six thirty)" },
+      { id: 'v2', word: 'get dressed', svgKey: 'get-dressed', customImg: null, timeMode: 'random', fixedTime: "7:00 (seven o'clock)" },
+      { id: 'v3', word: 'go to school', svgKey: 'go-to-school', customImg: null, timeMode: 'random', fixedTime: "7:30 (seven thirty)" },
+      { id: 'v4', word: 'have lunch', svgKey: 'have-lunch', customImg: null, timeMode: 'random', fixedTime: "12:00 (twelve o'clock)" },
+      { id: 'v5', word: 'go home', svgKey: 'go-home', customImg: null, timeMode: 'random', fixedTime: "4:00 (four o'clock)" },
+      { id: 'v6', word: 'do my homework', svgKey: 'do-my-homework', customImg: null, timeMode: 'random', fixedTime: "5:00 (five o'clock)" },
+      { id: 'v7', word: 'have dinner', svgKey: 'have-dinner', customImg: null, timeMode: 'random', fixedTime: "6:30 (six thirty)" },
+      { id: 'v8', word: 'take a shower', svgKey: 'take-a-shower', customImg: null, timeMode: 'random', fixedTime: "8:00 (eight o'clock)" },
+      { id: 'v9', word: 'go to bed', svgKey: 'go-to-bed', customImg: null, timeMode: 'random', fixedTime: "9:00 (nine o'clock)" }
+    ];
+
+    const state = {
+      activeTab: 'game',
+      studentCount: 12,
+      gameMode: 'individual', // 'individual' | 'pair'
+      showTime: true,
+      autoStop: true,
+      stopRange: 'medium', // 'short' | 'medium' | 'long'
+      cardSelectionMode: 'random', // 'random' | 'manual'
+      muted: false,
+      isPassing: false,
+      activeStudentIndices: [],
+      winningStudentIndices: [],
+      currentGameCardIndex: 0,
+      currentGameTime: "6:30 (six thirty)",
+      reviewCardIndex: 0,
+      reviewCurrentTime: "7:00 (seven o'clock)",
+      reviewTimeRevealed: false,
+      timePool: [...DEFAULT_TIME_POOL],
+      vocab: JSON.parse(JSON.stringify(DEFAULT_VOCAB)),
+      ytVideoId: null,
+      ytPlayer: null,
+      ytReady: false,
+      mp3Audio: null,
+      mp3FileName: null,
+      musicPlaying: false
+    };
+
+    let passInterval = null;
+    let autoStopTimeout = null;
+    let synthBgInterval = null;
+
+    /* ============================================================================
+       3. WEB AUDIO API SOUND EFFECTS & FALLBACK CLASSROOM MUSIC
+       ============================================================================ */
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, type = 'sine', duration = 0.12, vol = 0.25) {
+      if (state.muted) return;
+      try {
+        const ctx = getAudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(vol, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function playPassPopSound() {
+      const notes = [523.25, 587.33, 659.25, 783.99, 880.00];
+      const randomNote = notes[Math.floor(Math.random() * notes.length)];
+      playTone(randomNote, 'triangle', 0.1, 0.2);
+    }
+
+    function playCelebrationFanfare() {
+      if (state.muted) return;
+      const fanfare = [
+        { f: 523.25, d: 0.15, t: 0 },
+        { f: 659.25, d: 0.15, t: 130 },
+        { f: 783.99, d: 0.15, t: 260 },
+        { f: 1046.50, d: 0.45, t: 390 }
+      ];
+      fanfare.forEach(n => {
+        setTimeout(() => playTone(n.f, 'triangle', n.d, 0.35), n.t);
+      });
+    }
+
+    /* Built-in Cheerful Xylophone Loop when no YouTube URL is set */
+    const MELODY_NOTES = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.00, 698.46];
+    let melodyStep = 0;
+
+    function startFallbackMusic() {
+      stopFallbackMusic();
+      state.musicPlaying = true;
+      synthBgInterval = setInterval(() => {
+        if (!state.muted && state.musicPlaying) {
+          const note = MELODY_NOTES[melodyStep % MELODY_NOTES.length];
+          playTone(note, 'sine', 0.22, 0.14);
+          melodyStep++;
+        }
+      }, 280);
+    }
+
+    function pauseFallbackMusic() {
+      state.musicPlaying = false;
+      if (synthBgInterval) {
+        clearInterval(synthBgInterval);
+        synthBgInterval = null;
+      }
+    }
+
+    function stopFallbackMusic() {
+      pauseFallbackMusic();
+      melodyStep = 0;
+    }
+
+    /* ============================================================================
+       4. YOUTUBE IFRAME API INTEGRATION
+       ============================================================================ */
+    const tag = document.createElement('script');
+    tag.src = "https://www.youtube.com/iframe_api";
+    const firstScriptTag = document.getElementsByTagName('script')[0];
+    firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+
+    window.onYouTubeIframeAPIReady = function() {
+      state.ytReady = true;
+    };
+
+    function extractYouTubeId(url) {
+      if (!url) return null;
+      const regExp = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
+      const match = url.match(regExp);
+      return match ? match[1] : null;
+    }
+
+    function loadYouTubeUrl() {
+      const urlInput = document.getElementById('setting-yt-url').value.trim();
+      const videoId = extractYouTubeId(urlInput);
+      if (!videoId) {
+        showToast("⚠️ Please paste a valid YouTube link!");
+        return;
+      }
+      stopMusic();
+      if (state.mp3Audio) {
+        state.mp3Audio = null;
+        state.mp3FileName = null;
+        document.getElementById('setting-mp3-input').value = '';
+      }
+      state.ytVideoId = videoId;
+      document.getElementById('yt-status-text').innerText = `✅ Loaded YouTube Video ID: ${videoId}`;
+      document.getElementById('yt-wrapper').classList.remove('hidden');
+
+      if (state.ytPlayer && typeof state.ytPlayer.loadVideoById === 'function') {
+        state.ytPlayer.cueVideoById(videoId);
+      } else if (state.ytReady) {
+        state.ytPlayer = new YT.Player('yt-player', {
+          height: '112',
+          width: '192',
+          videoId: videoId,
+          playerVars: { autoplay: 0, controls: 1, rel: 0 }
+        });
+      }
+      showToast("🎵 YouTube music loaded!");
+    }
+
+    function handleMp3Upload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      stopMusic();
+      state.ytVideoId = null;
+      document.getElementById('setting-yt-url').value = '';
+      document.getElementById('yt-wrapper').classList.add('hidden');
+
+      if (state.mp3Audio && state.mp3Audio.src) {
+        URL.revokeObjectURL(state.mp3Audio.src);
+      }
+      const objectUrl = URL.createObjectURL(file);
+      state.mp3Audio = new Audio(objectUrl);
+      state.mp3Audio.loop = true;
+      state.mp3FileName = file.name;
+      document.getElementById('yt-status-text').innerText = `✅ Loaded Offline Audio: ${file.name}`;
+      showToast(`🎵 Loaded MP3: ${file.name}`);
+    }
+
+    function clearMusicSource() {
+      stopMusic();
+      state.ytVideoId = null;
+      if (state.mp3Audio) {
+        if (state.mp3Audio.src) URL.revokeObjectURL(state.mp3Audio.src);
+        state.mp3Audio = null;
+        state.mp3FileName = null;
+      }
+      document.getElementById('setting-yt-url').value = '';
+      document.getElementById('setting-mp3-input').value = '';
+      document.getElementById('yt-status-text').innerText = "No YouTube URL or MP3 loaded. Built-in cheerful game music will play automatically!";
+      document.getElementById('yt-wrapper').classList.add('hidden');
+      showToast("Cleared custom audio.");
+    }
+
+    function toggleYtPreview() {
+      document.getElementById('yt-wrapper').classList.add('hidden');
+    }
+
+    function playMusic() {
+      if (state.mp3Audio) {
+        state.mp3Audio.muted = state.muted;
+        state.mp3Audio.play().catch(() => {});
+        state.musicPlaying = true;
+      } else if (state.ytVideoId && state.ytPlayer && typeof state.ytPlayer.playVideo === 'function') {
+        document.getElementById('yt-wrapper').classList.remove('hidden');
+        state.ytPlayer.playVideo();
+        state.musicPlaying = true;
+      } else {
+        startFallbackMusic();
+      }
+    }
+
+    function pauseMusic() {
+      if (state.mp3Audio) {
+        state.mp3Audio.pause();
+      }
+      if (state.ytVideoId && state.ytPlayer && typeof state.ytPlayer.pauseVideo === 'function') {
+        state.ytPlayer.pauseVideo();
+      }
+      pauseFallbackMusic();
+    }
+
+    function stopMusic() {
+      if (state.mp3Audio) {
+        state.mp3Audio.pause();
+        state.mp3Audio.currentTime = 0;
+      }
+      if (state.ytVideoId && state.ytPlayer && typeof state.ytPlayer.stopVideo === 'function') {
+        state.ytPlayer.stopVideo();
+      }
+      stopFallbackMusic();
+    }
+
+    /* ============================================================================
+       5. TIME & FLASHCARD RENDERING HELPERS
+       ============================================================================ */
+    function getRandomTimeFromPool() {
+      if (!state.timePool || state.timePool.length === 0) return "7:00 (seven o'clock)";
+      return state.timePool[Math.floor(Math.random() * state.timePool.length)];
+    }
+
+    function getCardTime(card) {
+      if (!card) return "7:00 (seven o'clock)";
+      if (card.timeMode === 'fixed' && card.fixedTime.trim() !== '') {
+        return card.fixedTime.trim();
+      }
+      return getRandomTimeFromPool();
+    }
+
+    function renderCardImageHTML(card) {
+      if (!card) return '';
+      if (card.customImg) {
+        return `<img src="${card.customImg}" alt="${card.word}" class="w-full h-full object-contain bg-white" />`;
+      }
+      if (card.svgKey && DEFAULT_SVGS[card.svgKey]) {
+        return DEFAULT_SVGS[card.svgKey];
+      }
+      // Friendly default illustration for newly added words without uploaded picture
+      return `
+        <svg viewBox="0 0 240 180" class="w-full h-full">
+          <rect width="240" height="180" fill="#E0F7FA"/>
+          <circle cx="120" cy="75" r="38" fill="#FFE082" stroke="#F57F17" stroke-width="4"/>
+          <text x="120" y="90" text-anchor="middle" font-size="42">⭐</text>
+          <rect x="45" y="130" width="150" height="28" rx="14" fill="#4DD0E1"/>
+          <text x="120" y="149" text-anchor="middle" fill="#FFFFFF" font-family="Fredoka, sans-serif" font-weight="bold" font-size="15">Daily Routine</text>
+        </svg>
+      `;
+    }
+
+    /* ============================================================================
+       6. PASS THE BEAN - MAIN GAME LOGIC
+       ============================================================================ */
+    function renderStudentsGrid() {
+      const grid = document.getElementById('students-grid');
+      const count = state.studentCount;
+
+      // Responsive column count based on number of students
+      let colsClass = 'grid-cols-3 sm:grid-cols-4 md:grid-cols-6';
+      if (count <= 6) colsClass = 'grid-cols-2 sm:grid-cols-3';
+      else if (count <= 12) colsClass = 'grid-cols-3 sm:grid-cols-4';
+      else if (count <= 20) colsClass = 'grid-cols-4 sm:grid-cols-5';
+      else if (count <= 30) colsClass = 'grid-cols-5 sm:grid-cols-6';
+      else colsClass = 'grid-cols-5 sm:grid-cols-8';
+
+      grid.className = `grid ${colsClass} gap-2 sm:gap-3 w-full place-items-center p-2.5 bg-sky-50/80 rounded-3xl border-2 border-sky-200`;
+
+      // Adjust avatar size dynamically so 2 to 40 students fit nicely on screen
+      let sizeClass = 'w-16 h-16 sm:w-20 sm:h-20';
+      if (count > 24) sizeClass = 'w-12 h-12 sm:w-14 sm:h-14';
+      else if (count > 12) sizeClass = 'w-14 h-14 sm:w-16 sm:h-16';
+
+      let html = '';
+      for (let i = 0; i < count; i++) {
+        const isActive = state.activeStudentIndices.includes(i);
+        html += `
+          <div id="student-node-${i}" class="student-card ${isActive ? 'student-active' : ''} bg-white rounded-2xl p-1.5 sm:p-2 shadow-md border-2 border-slate-200 flex flex-col items-center justify-center w-full max-w-[110px]">
+            <div class="${sizeClass} rounded-full overflow-hidden border-2 border-amber-300 shadow-inner">
+              ${getStudentAvatarSVG(i)}
+            </div>
+            <div class="mt-1 bg-slate-800 text-white font-display font-bold text-xs sm:text-sm px-2.5 py-0.5 rounded-full">
+              #${i + 1}
+            </div>
+            ${isActive ? `<div class="absolute -top-2 -right-2 text-lg sm:text-xl bean-badge">🫘</div>` : ''}
+          </div>
+        `;
+      }
+      grid.innerHTML = html;
+    }
+
+    function updateGameFlashcardDisplay() {
+      if (state.vocab.length === 0) return;
+      if (state.currentGameCardIndex >= state.vocab.length) {
+        state.currentGameCardIndex = 0;
+      }
+      const card = state.vocab[state.currentGameCardIndex];
+      document.getElementById('game-card-image').innerHTML = renderCardImageHTML(card);
+      document.getElementById('game-card-word').innerText = card.word;
+
+      const timeBox = document.getElementById('game-card-time-box');
+      if (state.showTime) {
+        timeBox.classList.remove('hidden');
+        document.getElementById('game-card-time').innerText = state.currentGameTime;
+      } else {
+        timeBox.classList.add('hidden');
+      }
+    }
+
+    function pickRandomStudentIndices() {
+      const total = state.studentCount;
+      if (state.gameMode === 'pair' && total >= 2) {
+        const first = Math.floor(Math.random() * total);
+        let second = Math.floor(Math.random() * (total - 1));
+        if (second >= first) second++;
+        return [first, second];
+      } else {
+        return [Math.floor(Math.random() * total)];
+      }
+    }
+
+    function startPassing() {
+      if (state.isPassing) return;
+      if (state.vocab.length === 0) {
+        showToast("⚠️ Please add at least one vocabulary word in Settings!");
+        return;
+      }
+
+      state.isPassing = true;
+      state.winningStudentIndices = [];
+
+      // Choose flashcard for this round
+      if (state.cardSelectionMode === 'random') {
+        state.currentGameCardIndex = Math.floor(Math.random() * state.vocab.length);
+      }
+      const card = state.vocab[state.currentGameCardIndex];
+      state.currentGameTime = getCardTime(card);
+      updateGameFlashcardDisplay();
+
+      // UI Button updates
+      document.getElementById('btn-start-round').classList.add('hidden');
+      document.getElementById('btn-stop-round').classList.remove('hidden');
+      document.getElementById('passing-bean-indicator').classList.remove('hidden');
+      document.getElementById('game-status-banner').innerText = "🎶 Passing the Bean! Listen to the music...";
+      document.getElementById('game-status-banner').className = "inline-block bg-emerald-400 text-slate-900 font-display font-bold px-4 py-1 rounded-full text-sm sm:text-base shadow-sm border-2 border-emerald-600 animate-bounce";
+
+      // Start music
+      playMusic();
+
+      // Rapidly highlight random student(s) to simulate passing the bean
+      passInterval = setInterval(() => {
+        state.activeStudentIndices = pickRandomStudentIndices();
+        renderStudentsGrid();
+        playPassPopSound();
+      }, 240);
+
+      // Schedule automatic random stop if enabled
+      if (state.autoStop) {
+        let minMs = 5000, maxMs = 10000;
+        if (state.stopRange === 'short') { minMs = 3000; maxMs = 6000; }
+        else if (state.stopRange === 'long') { minMs = 8000; maxMs = 15000; }
+
+        const randomDuration = Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs;
+        autoStopTimeout = setTimeout(() => {
+          stopPassing();
+        }, randomDuration);
+      }
+    }
+
+    function stopPassing() {
+      if (!state.isPassing) return;
+      state.isPassing = false;
+
+      clearInterval(passInterval);
+      clearTimeout(autoStopTimeout);
+      pauseMusic();
+
+      // Finalize random winner(s)
+      state.winningStudentIndices = pickRandomStudentIndices();
+      state.activeStudentIndices = [...state.winningStudentIndices];
+      renderStudentsGrid();
+
+      // Reset buttons
+      document.getElementById('btn-stop-round').classList.add('hidden');
+      document.getElementById('btn-start-round').classList.remove('hidden');
+      document.getElementById('passing-bean-indicator').classList.add('hidden');
+      document.getElementById('game-status-banner').innerText = "🎉 Bean Stopped! Read the card aloud!";
+      document.getElementById('game-status-banner').className = "inline-block bg-amber-300 text-slate-900 font-display font-bold px-4 py-1 rounded-full text-sm sm:text-base shadow-sm border-2 border-amber-500";
+
+      // Trigger Celebration & Winner Modal
+      playCelebrationFanfare();
+      launchConfetti();
+      showWinnerModal();
+    }
+
+    function showWinnerModal() {
+      const modal = document.getElementById('winner-modal');
+      const studentsContainer = document.getElementById('winner-students-display');
+      const card = state.vocab[state.currentGameCardIndex];
+
+      // Build Winner Character(s) HTML
+      let studentsHTML = '';
+      state.winningStudentIndices.forEach(idx => {
+        studentsHTML += `
+          <div class="student-winner bg-amber-50 rounded-3xl p-4 border-4 border-emerald-400 flex flex-col items-center shadow-xl">
+            <div class="w-28 h-28 sm:w-36 sm:h-36 rounded-full overflow-hidden border-4 border-amber-400 bg-white shadow-inner">
+              ${getStudentAvatarSVG(idx)}
+            </div>
+            <div class="mt-3 bg-emerald-500 text-white font-display font-bold text-2xl sm:text-3xl px-5 py-1 rounded-full border-2 border-emerald-700 shadow">
+              Student #${idx + 1}
+            </div>
+          </div>
+        `;
+      });
+      studentsContainer.innerHTML = studentsHTML;
+
+      // Populate Card Info
+      document.getElementById('winner-card-image').innerHTML = renderCardImageHTML(card);
+      document.getElementById('winner-card-word').innerText = card.word;
+
+      const timeBox = document.getElementById('winner-card-time-box');
+      if (state.showTime) {
+        timeBox.classList.remove('hidden');
+        document.getElementById('winner-card-time').innerText = state.currentGameTime;
+      } else {
+        timeBox.classList.add('hidden');
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function continueNextRound() {
+      document.getElementById('winner-modal').classList.add('hidden');
+      state.activeStudentIndices = [];
+      renderStudentsGrid();
+
+      // Prepare next card & randomized time for preview
+      if (state.cardSelectionMode === 'random' && state.vocab.length > 0) {
+        state.currentGameCardIndex = (state.currentGameCardIndex + 1 + Math.floor(Math.random() * state.vocab.length)) % state.vocab.length;
+      }
+      const nextCard = state.vocab[state.currentGameCardIndex];
+      state.currentGameTime = getCardTime(nextCard);
+      updateGameFlashcardDisplay();
+
+      document.getElementById('game-status-banner').innerText = "Ready for the next round! Press START PASSING!";
+    }
+
+    function selectSpecificGameCard(idx) {
+      state.currentGameCardIndex = parseInt(idx, 10);
+      const card = state.vocab[state.currentGameCardIndex];
+      state.currentGameTime = getCardTime(card);
+      updateGameFlashcardDisplay();
+    }
+
+    /* ============================================================================
+       7. FLASHCARD REVIEW MODE LOGIC
+       ============================================================================ */
+    function renderReviewCard() {
+      if (state.vocab.length === 0) return;
+      if (state.reviewCardIndex >= state.vocab.length) state.reviewCardIndex = 0;
+      if (state.reviewCardIndex < 0) state.reviewCardIndex = state.vocab.length - 1;
+
+      const card = state.vocab[state.reviewCardIndex];
+      state.reviewCurrentTime = getCardTime(card);
+      state.reviewTimeRevealed = false;
+
+      const box = document.getElementById('review-card-box');
+      box.classList.remove('card-enter');
+      void box.offsetWidth; // trigger reflow for smooth animation
+      box.classList.add('card-enter');
+
+      document.getElementById('review-counter').innerText = `Card ${state.reviewCardIndex + 1} of ${state.vocab.length}`;
+      document.getElementById('review-card-image').innerHTML = renderCardImageHTML(card);
+      document.getElementById('review-card-word').innerText = card.word;
+      document.getElementById('review-card-time').innerText = state.reviewCurrentTime;
+
+      toggleReviewTime(false);
+      renderReviewDots();
+    }
+
+    function toggleReviewTime(reveal) {
+      state.reviewTimeRevealed = reveal;
+      const timeDisplay = document.getElementById('review-time-display');
+      const btnReveal = document.getElementById('btn-reveal-time');
+      const btnHide = document.getElementById('btn-hide-time');
+
+      if (reveal) {
+        timeDisplay.classList.remove('hidden');
+        btnReveal.classList.add('hidden');
+        btnHide.classList.remove('hidden');
+        playTone(659.25, 'sine', 0.15, 0.25);
+      } else {
+        timeDisplay.classList.add('hidden');
+        btnReveal.classList.remove('hidden');
+        btnHide.classList.add('hidden');
+      }
+    }
+
+    function randomizeReviewTime() {
+      const card = state.vocab[state.reviewCardIndex];
+      state.reviewCurrentTime = getRandomTimeFromPool();
+      document.getElementById('review-card-time').innerText = state.reviewCurrentTime;
+      toggleReviewTime(true);
+    }
+
+    function prevReviewCard() {
+      state.reviewCardIndex = (state.reviewCardIndex - 1 + state.vocab.length) % state.vocab.length;
+      playTone(440, 'triangle', 0.08, 0.2);
+      renderReviewCard();
+    }
+
+    function nextReviewCard() {
+      state.reviewCardIndex = (state.reviewCardIndex + 1) % state.vocab.length;
+      playTone(587.33, 'triangle', 0.08, 0.2);
+      renderReviewCard();
+    }
+
+    function renderReviewDots() {
+      const dotsContainer = document.getElementById('review-dots');
+      dotsContainer.innerHTML = state.vocab.map((c, idx) => `
+        <button onclick="state.reviewCardIndex=${idx}; renderReviewCard();" class="px-3 py-1 rounded-full font-bold text-xs sm:text-sm border-2 transition-all ${idx === state.reviewCardIndex ? 'bg-amber-400 border-amber-600 text-slate-900 scale-110' : 'bg-white border-slate-300 text-slate-600'}">
+          ${idx + 1}. ${c.word}
+        </button>
+      `).join('');
+    }
+
+    /* ============================================================================
+       8. TEACHER SETTINGS & VOCABULARY EDITOR LOGIC
+       ============================================================================ */
+    function switchTab(tab) {
+      if (state.isPassing && tab !== 'game') {
+        stopPassing();
+        document.getElementById('winner-modal').classList.add('hidden');
+      }
+      state.activeTab = tab;
+
+      ['game', 'review', 'settings'].forEach(t => {
+        const view = document.getElementById(`view-${t}`);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+          view.classList.remove('hidden');
+          btn.className = "btn-3d px-3 sm:px-5 py-2 sm:py-2.5 rounded-2xl font-display font-bold text-sm sm:text-lg flex items-center gap-1.5 bg-emerald-500 text-white border-2 border-emerald-700";
+        } else {
+          view.classList.add('hidden');
+          btn.className = "btn-3d px-3 sm:px-5 py-2 sm:py-2.5 rounded-2xl font-display font-bold text-sm sm:text-lg flex items-center gap-1.5 bg-sky-100 text-sky-800 border-2 border-sky-300 hover:bg-sky-200";
+        }
+      });
+
+      if (tab === 'review') renderReviewCard();
+      if (tab === 'settings') renderSettingsVocabList();
+      if (tab === 'game') {
+        renderStudentsGrid();
+        updateGameFlashcardDisplay();
+        populateManualSelect();
+      }
+    }
+
+    function setStudentCount(val) {
+      const num = Math.max(2, Math.min(40, parseInt(val, 10) || 12));
+      state.studentCount = num;
+      document.getElementById('setting-student-count').value = num;
+      document.getElementById('setting-count-label').innerText = num;
+      document.getElementById('badge-student-count').innerText = `${num} Students`;
+      state.activeStudentIndices = [];
+      renderStudentsGrid();
+    }
+
+    function adjustStudentCount(delta) {
+      setStudentCount(state.studentCount + delta);
+    }
+
+    function setGameMode(mode) {
+      state.gameMode = mode;
+      const btnInd = document.getElementById('btn-mode-individual');
+      const btnPair = document.getElementById('btn-mode-pair');
+
+      if (mode === 'individual') {
+        btnInd.className = "btn-3d py-2.5 px-3 rounded-2xl font-bold text-base border-2 bg-emerald-500 text-white border-emerald-700";
+        btnPair.className = "btn-3d py-2.5 px-3 rounded-2xl font-bold text-base border-2 bg-white text-slate-700 border-slate-300";
+        document.getElementById('badge-mode-icon').innerText = '🧑';
+        document.getElementById('badge-mode-text').innerText = 'Individual Mode';
+      } else {
+        btnPair.className = "btn-3d py-2.5 px-3 rounded-2xl font-bold text-base border-2 bg-emerald-500 text-white border-emerald-700";
+        btnInd.className = "btn-3d py-2.5 px-3 rounded-2xl font-bold text-base border-2 bg-white text-slate-700 border-slate-300";
+        document.getElementById('badge-mode-icon').innerText = '🧑‍🤝‍🧑';
+        document.getElementById('badge-mode-text').innerText = 'Pair Mode';
+      }
+    }
+
+    function quickToggleMode() {
+      setGameMode(state.gameMode === 'individual' ? 'pair' : 'individual');
+      showToast(`Switched to ${state.gameMode === 'individual' ? 'Individual Mode (1 Student)' : 'Pair Mode (2 Students)'}`);
+    }
+
+    function setShowTime(show) {
+      state.showTime = show;
+      const btnShow = document.getElementById('btn-time-show');
+      const btnHide = document.getElementById('btn-time-hide');
+
+      if (show) {
+        btnShow.className = "btn-3d py-2 px-3 rounded-2xl font-bold text-sm border-2 bg-emerald-500 text-white border-emerald-700";
+        btnHide.className = "btn-3d py-2 px-3 rounded-2xl font-bold text-sm border-2 bg-white text-slate-700 border-slate-300";
+        document.getElementById('badge-time-text').innerText = 'Time: ON';
+      } else {
+        btnHide.className = "btn-3d py-2 px-3 rounded-2xl font-bold text-sm border-2 bg-emerald-500 text-white border-emerald-700";
+        btnShow.className = "btn-3d py-2 px-3 rounded-2xl font-bold text-sm border-2 bg-white text-slate-700 border-slate-300";
+        document.getElementById('badge-time-text').innerText = 'Time: OFF';
+      }
+      updateGameFlashcardDisplay();
+    }
+
+    function quickToggleTime() {
+      setShowTime(!state.showTime);
+      showToast(`Time Display is now ${state.showTime ? 'SHOWN' : 'HIDDEN'}`);
+    }
+
+    function setAutoStop(auto) {
+      state.autoStop = auto;
+      const btnAuto = document.getElementById('btn-stop-auto');
+      const btnMan = document.getElementById('btn-stop-manual');
+      const durBox = document.getElementById('auto-duration-box');
+
+      if (auto) {
+        btnAuto.className = "btn-3d py-2 px-3 rounded-2xl font-bold text-sm border-2 bg-emerald-500 text-white border-emerald-700";
+        btnMan.className = "btn-3d py-2 px-3 rounded-2xl font-bold text-sm border-2 bg-white text-slate-700 border-slate-300";
+        durBox.classList.remove('hidden');
+      } else {
+        btnMan.className = "btn-3d py-2 px-3 rounded-2xl font-bold text-sm border-2 bg-emerald-500 text-white border-emerald-700";
+        btnAuto.className = "btn-3d py-2 px-3 rounded-2xl font-bold text-sm border-2 bg-white text-slate-700 border-slate-300";
+        durBox.classList.add('hidden');
+      }
+    }
+
+    function setCardSelectionMode(mode) {
+      state.cardSelectionMode = mode;
+      const btnRand = document.getElementById('btn-card-random');
+      const btnMan = document.getElementById('btn-card-manual');
+      const picker = document.getElementById('manual-card-picker');
+
+      if (mode === 'random') {
+        btnRand.className = "btn-3d py-2 px-3 rounded-2xl font-bold text-sm border-2 bg-emerald-500 text-white border-emerald-700";
+        btnMan.className = "btn-3d py-2 px-3 rounded-2xl font-bold text-sm border-2 bg-white text-slate-700 border-slate-300";
+        picker.classList.add('hidden');
+      } else {
+        btnMan.className = "btn-3d py-2 px-3 rounded-2xl font-bold text-sm border-2 bg-emerald-500 text-white border-emerald-700";
+        btnRand.className = "btn-3d py-2 px-3 rounded-2xl font-bold text-sm border-2 bg-white text-slate-700 border-slate-300";
+        picker.classList.remove('hidden');
+        populateManualSelect();
+      }
+    }
+
+    function populateManualSelect() {
+      const sel = document.getElementById('game-manual-select');
+      sel.innerHTML = state.vocab.map((c, i) => `<option value="${i}" ${i === state.currentGameCardIndex ? 'selected' : ''}>${i + 1}. ${c.word}</option>`).join('');
+    }
+
+    function updateTimePool(val) {
+      const arr = val.split(',').map(s => s.trim()).filter(s => s.length > 0);
+      if (arr.length > 0) {
+        state.timePool = arr;
+        showToast("Updated random time choices!");
+      }
+    }
+
+    function toggleMute() {
+      state.muted = !state.muted;
+      if (state.mp3Audio) {
+        state.mp3Audio.muted = state.muted;
+      }
+      document.getElementById('btn-mute').innerText = state.muted ? '🔇' : '🔊';
+      showToast(state.muted ? "Sound Effects Muted" : "Sound Effects Enabled");
+    }
+
+    /* Render Editable Vocabulary Cards in Teacher Settings */
+    function renderSettingsVocabList() {
+      const list = document.getElementById('settings-vocab-list');
+      list.innerHTML = state.vocab.map((card, index) => `
+        <div class="bg-white rounded-2xl p-3.5 shadow-md border-2 border-amber-300 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between">
+            <span class="bg-amber-200 text-amber-950 font-display font-bold px-2.5 py-0.5 rounded-lg text-xs">
+              Card #${index + 1}
+            </span>
+            ${state.vocab.length > 1 ? `
+              <button onclick="deleteVocabCard(${index})" class="text-rose-600 hover:bg-rose-100 px-2 py-1 rounded-lg font-bold text-xs">
+                🗑 Delete
+              </button>
+            ` : ''}
+          </div>
+
+          <!-- Picture Preview & Upload Controls -->
+          <div class="w-full aspect-[4/3] bg-sky-50 rounded-xl overflow-hidden border-2 border-slate-200 flex items-center justify-center relative">
+            ${renderCardImageHTML(card)}
+          </div>
+
+          <div class="flex items-center gap-2">
+            <label class="flex-1 btn-3d bg-sky-500 text-white text-center font-bold py-1.5 px-2 rounded-xl text-xs cursor-pointer">
+              📷 Upload JPEG/PNG
+              <input type="file" accept="image/jpeg,image/png" onchange="handleImageUpload(event, ${index})" class="hidden">
+            </label>
+            ${card.customImg ? `
+              <button onclick="removeCustomImage(${index})" class="btn-3d bg-rose-100 text-rose-700 font-bold py-1.5 px-2.5 rounded-xl text-xs">
+                Remove
+              </button>
+            ` : ''}
+          </div>
+
+          <!-- Editable Vocabulary Word -->
+          <div>
+            <label class="block text-xs font-extrabold text-slate-600 mb-0.5">Vocabulary Word:</label>
+            <input type="text" value="${card.word.replace(/"/g, '&quot;')}" oninput="updateVocabWord(${index}, this.value)" class="w-full border-2 border-slate-300 rounded-xl px-2.5 py-1.5 font-bold text-slate-800 text-sm focus:border-amber-500 focus:outline-none">
+          </div>
+
+          <!-- Time Mode (Random vs Fixed) -->
+          <div class="flex flex-col gap-1.5 pt-1 border-t border-slate-100">
+            <label class="block text-xs font-extrabold text-slate-600">Time Setting:</label>
+            <div class="flex gap-1.5">
+              <select onchange="updateVocabTimeMode(${index}, this.value)" class="border-2 border-slate-300 rounded-xl px-2 py-1 text-xs font-bold text-slate-700 bg-slate-50">
+                <option value="random" ${card.timeMode === 'random' ? 'selected' : ''}>🎲 Random Time</option>
+                <option value="fixed" ${card.timeMode === 'fixed' ? 'selected' : ''}>📌 Fixed Time</option>
+              </select>
+              <input type="text" placeholder="e.g. 7:30 (seven thirty)" value="${card.fixedTime.replace(/"/g, '&quot;')}" oninput="updateVocabFixedTime(${index}, this.value)" class="${card.timeMode === 'fixed' ? '' : 'opacity-50'} flex-1 border-2 border-slate-300 rounded-xl px-2 py-1 text-xs font-bold text-slate-800">
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function formatLowercaseStart(str) {
+      if (!str) return '';
+      return str.charAt(0).toLowerCase() + str.slice(1);
+    }
+
+    function updateVocabWord(index, val) {
+      const formatted = formatLowercaseStart(val);
+      state.vocab[index].word = formatted;
+      updateGameFlashcardDisplay();
+    }
+
+    function updateVocabTimeMode(index, mode) {
+      state.vocab[index].timeMode = mode;
+      renderSettingsVocabList();
+    }
+
+    function updateVocabFixedTime(index, val) {
+      state.vocab[index].fixedTime = val;
+    }
+
+    function handleImageUpload(event, index) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (!['image/jpeg', 'image/png'].includes(file.type)) {
+        showToast("⚠️ Please upload a JPEG or PNG image.");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        state.vocab[index].customImg = e.target.result;
+        renderSettingsVocabList();
+        updateGameFlashcardDisplay();
+        showToast("✅ Picture uploaded!");
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removeCustomImage(index) {
+      state.vocab[index].customImg = null;
+      renderSettingsVocabList();
+      updateGameFlashcardDisplay();
+      showToast("Restored default illustration.");
+    }
+
+    function addNewVocabCard() {
+      state.vocab.push({
+        id: 'v' + Date.now(),
+        word: 'new activity',
+        svgKey: null,
+        customImg: null,
+        timeMode: 'random',
+        fixedTime: "7:00 (seven o'clock)"
+      });
+      renderSettingsVocabList();
+      showToast("➕ Added new vocabulary flashcard!");
+    }
+
+    function deleteVocabCard(index) {
+      if (state.vocab.length <= 1) return;
+      state.vocab.splice(index, 1);
+      if (state.currentGameCardIndex >= state.vocab.length) state.currentGameCardIndex = 0;
+      renderSettingsVocabList();
+      updateGameFlashcardDisplay();
+      showToast("Deleted flashcard.");
+    }
+
+    function resetDefaultVocab() {
+      state.vocab = JSON.parse(JSON.stringify(DEFAULT_VOCAB));
+      state.timePool = [...DEFAULT_TIME_POOL];
+      document.getElementById('setting-time-pool').value = state.timePool.join(', ');
+      renderSettingsVocabList();
+      updateGameFlashcardDisplay();
+      showToast("↺ Reset to original 9 daily routine flashcards!");
+    }
+
+    /* ============================================================================
+       9. CELEBRATION CONFETTI & TOAST NOTIFICATIONS
+       ============================================================================ */
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      box.innerText = msg;
+      box.classList.remove('opacity-0');
+      clearTimeout(box._timer);
+      box._timer = setTimeout(() => {
+        box.classList.add('opacity-0');
+      }, 2500);
+    }
+
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ['#FF6B6B', '#4ECDC4', '#FFE66D', '#1A535C', '#FF9F1C', '#A29BFE'];
+      const pieces = Array.from({ length: 110 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height - canvas.height,
+        w: Math.random() * 12 + 6,
+        h: Math.random() * 8 + 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vy: Math.random() * 4 + 3,
+        vx: Math.random() * 4 - 2,
+        rot: Math.random() * 360,
+        vRot: Math.random() * 10 - 5
+      }));
+
+      let frame = 0;
+      function animateConfetti() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(p => {
+          p.y += p.vy;
+          p.x += p.vx;
+          p.rot += p.vRot;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.rot * Math.PI) / 180);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        });
+        frame++;
+        if (frame < 130) {
+          requestAnimationFrame(animateConfetti);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+      animateConfetti();
+    }
+
+    /* ============================================================================
+       10. INITIALIZATION ON WINDOW LOAD
+       ============================================================================ */
+    window.onload = function() {
+      document.getElementById('setting-time-pool').value = state.timePool.join(', ');
+      state.currentGameTime = getCardTime(state.vocab[0]);
+      renderStudentsGrid();
+      updateGameFlashcardDisplay();
+      populateManualSelect();
+    };
+  </script>
+</body>
+</html>
